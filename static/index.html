@@ -1,0 +1,51 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sorgu Denetimi</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f6;--card:#fff;--ink:#14263d;--line:#c5d0dc;--ok:#0b7a68;--warn:#a86400;--bad:#c4203a;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#101c2c;--card:#182a40;--ink:#e4ecf5;--line:#35496a;--ok:#4fd1b5;--warn:#ffc061;--bad:#ff7085;color-scheme:dark}}
+body{margin:0 auto;max-width:860px;padding:24px 16px;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",sans-serif}
+nav{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid var(--ink);margin-bottom:24px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);padding:8px 12px}
+button{cursor:pointer}nav button{border:0;background:none}nav button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+textarea{box-sizing:border-box;width:100%;min-height:160px;font-family:"IBM Plex Mono",monospace;border:3px solid var(--line)}
+.warn textarea{border-color:var(--warn)}.danger textarea{border-color:var(--bad);animation:s .35s}
+@keyframes s{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.safe{--state:var(--ok)}.warn{--state:var(--warn)}.danger{--state:var(--bad)}#live,h2{color:var(--state,var(--ink))}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--card)}td,th{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code{font-family:"IBM Plex Mono",monospace;word-break:break-all}.bar{height:18px;background:var(--ok)}
+</style></head><body>
+<h1>Sorgu Denetimi</h1>
+<nav></nav>
+<section id="s0"><label for="q">İncelenecek sorgu</label><textarea id="q" maxlength="5000"></textarea>
+<p id="live" aria-live="polite">Yazmaya başlayın.</p><button id="go">Tam analiz yap</button></section>
+<section id="s1"><p>Henüz analiz yok.</p></section>
+<section id="s2"></section>
+<section id="s3"><input id="find" placeholder="Sorguda ara" aria-label="Sorguda ara">
+<select id="type" aria-label="Sonuç türü"><option value="">Tümü</option><option value="1">SQLi</option><option value="0">Temiz</option></select>
+<button id="wipe">Geçmişi temizle</button><div id="list" class="scroll"></div></section>
+<script>
+const $=s=>document.querySelector(s),pct=v=>'%'+(v*100).toFixed(2);
+const el=(tag,text,parent)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;parent&&parent.append(e);return e};
+const api=async(url,method='GET',body)=>{const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Sunucu hatası');return r.json()};
+const table=(parent,head,rows)=>{const w=el('div',null,parent);w.className='scroll';const t=el('table',null,w),h=el('tr',null,t);head.forEach(x=>el('th',x,h));rows.forEach(r=>{const tr=el('tr',null,t);r.forEach(x=>el('td',x,tr))})};
+const names=['Girdi analizi','Sonuç','Model performansı','Geçmiş'];
+function show(i){names.forEach((_,j)=>{$('#s'+j).hidden=i!==j;$('nav').children[j].setAttribute('aria-selected',i===j)});if(i===2)perf();if(i===3)load()}
+names.forEach((n,i)=>el('button',n,$('nav')).onclick=()=>show(i));
+let timer,seq=0;
+$('#q').oninput=()=>{clearTimeout(timer);const n=++seq;timer=setTimeout(async()=>{const r=await api('/api/quick','POST',{query:$('#q').value});if(n!==seq)return;
+$('#s0').className=r.level;$('#live').textContent={safe:'✓ Şüpheli kalıp görülmedi',warn:'⚠ Dikkat',danger:'🚨 Tehlikeli kalıp'}[r.level]+(r.findings.length?': '+r.findings.map(f=>f.name).join(', '):'')},250)};
+$('#go').onclick=async()=>{const q=$('#q').value;try{const r=await api('/api/analyze','POST',{query:q}),s=$('#s1');s.textContent='';s.className=r.sqli?'danger':'safe';
+el('h2',r.sqli?'🚨 SQL Injection tespit edildi':'✓ Saldırı tespit edilmedi',s);el('p','Modelin SQLi olasılığı: '+pct(r.confidence),s);el('p','Karar kaynağı: '+r.source,s);el('p','Tehlike seviyesi: '+r.severity,s);el('code',q,s);el('h3','Şüpheli unsurlar',s);
+if(r.findings.length)table(s,['Unsur','Eşleşen parça'],r.findings.map(f=>[f.name,f.match]));else el('p',r.sqli?'Bilinen bir kural eşleşmedi; karar modelin karakter örüntülerine dayanıyor.':'Yok.',s);show(1)}catch(e){$('#live').textContent=e.message}};
+async function perf(){const m=await api('/api/metrics'),s=$('#s2');s.textContent='';el('h2','En iyi model: '+m.best,s);el('p',m.reason,s);
+table(s,['Model','Doğruluk','Kesinlik','Duyarlılık','F1','ROC AUC','FP','FN'],m.models.map(x=>[x.model,...['accuracy','precision','recall','f1','roc_auc'].map(k=>pct(x[k])),x.fp,x.fn]));
+el('h3','F1 skoru (eksen %98–100)',s);m.models.forEach(x=>{el('div',x.model+' '+pct(x.f1),s);const b=el('div',null,s);b.className='bar';b.style.width=Math.max(1,(x.f1-.98)/.02*100)+'%'})}
+let rows=[];
+async function load(){rows=await api('/api/history');draw()}
+function draw(){const l=$('#list'),f=rows.filter(r=>r.query.toLowerCase().includes($('#find').value.toLowerCase())&&($('#type').value===''||String(r.sqli)===$('#type').value));l.textContent='';
+if(f.length)table(l,['Zaman','Sorgu','Sonuç','SQLi olasılığı','Seviye'],f.map(r=>[r.time,r.query,r.sqli?'SQLi':'Temiz',pct(r.confidence),r.severity]));else el('p','Gösterilecek kayıt yok.',l)}
+$('#find').oninput=$('#type').onchange=draw;
+$('#wipe').onclick=async()=>{if(!$('#wipe').dataset.sure){$('#wipe').dataset.sure=1;$('#wipe').textContent='Silmek için tekrar tıklayın';return}await api('/api/history','DELETE');delete $('#wipe').dataset.sure;$('#wipe').textContent='Geçmişi temizle';load()};
+show(0);
+</script></body></html>

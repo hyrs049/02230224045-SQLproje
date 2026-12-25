@@ -1,0 +1,50 @@
+{
+ "best": "Random Forest",
+ "reason": "Random Forest, test kümesinde en yüksek F1 skorunu verdi (0.9991); 2 saldırıyı kaçırdı, 2 yanlış alarm üretti.",
+ "models": [
+  {
+   "model": "Lojistik Regresyon",
+   "accuracy": 0.9986908138773729,
+   "precision": 0.9995579133510168,
+   "recall": 0.997793468667255,
+   "f1": 0.9986749116607774,
+   "roc_auc": 0.9999925718841627,
+   "fp": 1,
+   "fn": 5,
+   "sure": 0.939054012298584
+  },
+  {
+   "model": "Naive Bayes",
+   "accuracy": 0.9912720925158194,
+   "precision": 0.9946666666666667,
+   "recall": 0.9876434245366285,
+   "f1": 0.9911426040744021,
+   "roc_auc": 0.999632784427317,
+   "fp": 12,
+   "fn": 28,
+   "sure": 0.8553392887115479
+  },
+  {
+   "model": "Linear SVM",
+   "accuracy": 0.9991272092515819,
+   "precision": 0.9995583038869258,
+   "recall": 0.998676081200353,
+   "f1": 0.9991169977924945,
+   "roc_auc": 0.9999979048904049,
+   "fp": 1,
+   "fn": 3,
+   "sure": 1.5930240154266357
+  },
+  {
+   "model": "Random Forest",
+   "accuracy": 0.9991272092515819,
+   "precision": 0.999117387466902,
+   "recall": 0.999117387466902,
+   "f1": 0.999117387466902,
+   "roc_auc": 0.9999982858194222,
+   "fp": 2,
+   "fn": 2,
+   "sure": 4.835676193237305
+  }
+ ]
+}
